@@ -3,7 +3,21 @@ import {v_flex,h_flex,Input,InputState} from 'gpui-base';
 import {spaces,panes,focused,terminalRows,hc,theme,run,props,closeOverlay,notify} from 'herdr';
 import {catalog,decode,find,locate,page,delta,unchanged} from './search.js';
 
-const LIMIT=1024;
+import {options} from './config.js';
+
+function bounded(value, min, max, fallback){
+  return Number.isInteger(value) && value>=min && value<=max ? value : fallback;
+}
+const LIMIT=bounded(options.historyRows,64,4096,1024);
+const duration=options.revealMs===0 ? 0 : bounded(options.revealMs,2000,6000,2000);
+// Round cumulative boundaries, not individual phases, to preserve total time.
+const burst=[258,50,259,50,258];
+let elapsed=0;
+const phases=[...burst,250,...burst].map((ms,i)=>{
+  const start=Math.round(elapsed*duration/2000);
+  elapsed+=ms;
+  return [i%2===0,Math.round(elapsed*duration/2000)-start];
+});
 function grid(id){
   const view=terminalRows(id,0,1);
   if(!view) return null;
@@ -21,7 +35,7 @@ export default class GlobalSearch extends View {
     this.handle=cx.focus_handle();
     this.input=InputState.new({placeholder:'Find text, a tab, or a working folder…'});
     this.at=0; this.hits=[]; this.generation=0;
-    this.status='Search local panes · recent 1,024 rows per terminal';
+    this.status=`Search local panes · recent ${LIMIT} rows per terminal`;
     this.input.on('change',(_,ctx)=>this.change(ctx));
     this.input.on('submit',(_,ctx)=>this.go(this.hits[this.at],ctx));
     this.input.focus();
@@ -107,10 +121,8 @@ export default class GlobalSearch extends View {
         const scroll=panes().find(x=>x.pane===p.pane)?.scroll;
         const lines=delta(scroll,(range.at.row+range.to.row)/2);
         if(lines) run('terminal.scroll',{terminal,lines});
-        if(!scroll || !scroll.len) return run('terminal.select',{terminal,...range});
-        // Two identical bursts with a longer word-only pause between them.
-        const burst=[[true,258],[false,50],[true,259],[false,50],[true,258]];
-        for(const [line,ms] of [...burst,[false,250],...burst]){
+        if(!duration || !scroll || !scroll.len) return run('terminal.select',{terminal,...range});
+        for(const [line,ms] of phases){
           run('terminal.select',{terminal,...range,...(line?{mode:'line'}:{})});
           await ctx.sleep(40);
           const own=state(), sel=focused()?.selection;
