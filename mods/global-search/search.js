@@ -6,7 +6,7 @@ export function decode(rows, base) {
   rows.forEach((line,i)=>{
     for(const c of line.cells) text+=c.text || ' ';
     if(!line.wrapped || i===rows.length-1){
-      if(text.trim()) lines.push({text:text.trimEnd(),row});
+      if(text.trim()) lines.push({text:text.trimEnd(),row,total:base+rows.length});
       text=''; row=base+i+1;
     }
   });
@@ -21,21 +21,32 @@ export function find(lines, query) {
     const s=line.text.toLowerCase();
     const start=s.indexOf(q);
     if(start<0) continue;
-    hits.push({...line,start,end:start+q.length});
+    // Case conversion can expand a character. Keep offsets in original UTF-16 units.
+    if(s.length===line.text.length) hits.push({...line,start,end:start+q.length});
+    else {
+      let folded=0, original=0, from;
+      for(const ch of line.text){
+        folded+=ch.toLowerCase().length;
+        if(from===undefined && folded>start) from=original;
+        original+=ch.length;
+        if(folded>=start+q.length){hits.push({...line,start:from,end:original});break;}
+      }
+    }
   }
   return hits.sort((a,b)=>b.row-a.row).slice(0,12);
 }
 
 export function locate(hit, rows, base){
   const matches=decode(rows,base).filter(l=>l.text===hit.text);
-  const line=matches.find(l=>l.row===hit.row) || (matches.length===1 && matches[0]);
+  const stable=!hit.detached && hit.total===base+rows.length;
+  const line=matches.length===1 ? matches[0] : stable && matches.find(l=>l.row===hit.row);
   if(!line) return null;
   let offset=0, at;
   for(let i=line.row-base;i<rows.length;i++){
     let col=0;
     for(const cell of rows[i].cells){
       const point={row:i+base,col};
-      offset+=(cell.text||' ').toLowerCase().length;
+      offset+=(cell.text||' ').length;
       if(!at && offset>hit.start) at=point;
       if(at && offset>=hit.end) return {at,to:point};
       col+=cell.wide?2:1;

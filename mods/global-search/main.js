@@ -64,21 +64,21 @@ export default class GlobalSearch extends View {
         const item=list[i], id=item.terminal;
         await cx.sleep(8);
         if(token!==this.generation) return;
+        let lines=[];
         try {
-          let lines;
           const view=grid(id);
           if(view) lines=decode(view.rows,view.start);
           else {
             const r=await hc(['read',id,'--lines',String(LIMIT)]);
             if(r.code!==0) throw Error('Unavailable');
-            lines=r.stdout.split(/\r?\n/).slice(-LIMIT).map((text,row)=>({text:text.trimEnd(),row}));
+            lines=r.stdout.replace(/\r?\n$/,'').split(/\r?\n/).slice(-LIMIT).map((text,row)=>({text:text.trimEnd(),row,detached:true}));
           }
-          if(token!==this.generation) return;
-          const matches=find(lines,q).map(hit=>({...hit,item}));
-          const meta=find([{text:[item.path,item.title,item.cwd].filter(Boolean).join(' · '),row:-1}],q);
-          if(meta.length) matches.push({...meta[0],item,meta:true});
-          this.hits.push(...matches);
         } catch {failed++;}
+        if(token!==this.generation) return;
+        const matches=find(lines,q).map(hit=>({...hit,item}));
+        const meta=find([{text:[item.path,item.title,item.cwd].filter(Boolean).join(' · '),row:-1}],q);
+        if(meta.length) matches.push({...meta[0],item,meta:true});
+        this.hits.push(...matches);
       }
     });
   }
@@ -122,11 +122,12 @@ export default class GlobalSearch extends View {
         const lines=delta(scroll,(range.at.row+range.to.row)/2);
         if(lines) run('terminal.scroll',{terminal,lines});
         if(!duration || !scroll || !scroll.len) return run('terminal.select',{terminal,...range});
+        const expectedOffset=scroll.offset+lines;
         for(const [line,ms] of phases){
           run('terminal.select',{terminal,...range,...(line?{mode:'line'}:{})});
           await ctx.sleep(40);
           const own=state(), sel=focused()?.selection;
-          if(!own || !sel || sel.start.row!==range.at.row || sel.end.row!==range.to.row) return;
+          if(!own || own.offset!==expectedOffset || own.total!==previous.total || own.len!==previous.len || !sel || sel.start.row!==range.at.row || sel.end.row!==range.to.row) return;
           if(line ? sel.start.col!==0 : (sel.start.col!==range.at.col || sel.end.col!==range.to.col)) return;
           for(let left=ms-40;left>0;left-=50){
             await ctx.sleep(Math.min(left,50));

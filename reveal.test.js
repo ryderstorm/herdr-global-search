@@ -15,7 +15,7 @@ async function play(interrupt=false, options={}){
     }}};
   const Mod=new Function(...Object.keys(env),source)(...Object.values(env));
   const mod=new Mod();mod.generation=0;mod.close=()=>{};
-  mod.go({item,text:'a grok log',row:0,start:2,end:6},{notify(){},spawn(fn){task=fn({async sleep(ms){time+=ms;if(interrupt&&calls.length===3&&time-calls[2][1]>100)scroll.offset=1;}});}});
+  mod.go({item,text:'a grok log',row:0,start:2,end:6},{notify(){},spawn(fn){task=fn({async sleep(ms){time+=ms;if(interrupt&&calls.length===3&&(interrupt==='early'||time-calls[2][1]>100))scroll.offset=1;}});}});
   await task;return calls;
 }
 test('two triple bursts span two seconds with a 250 ms pause',async()=>{
@@ -40,5 +40,21 @@ test('depth applies to grid reads and unsafe values fall back to defaults',()=>{
     const get=new Function('View','options','terminalRows',source.replace('return class','class')+';return grid');
     const grid=get(class{},{historyRows},(_,start,n)=>({total:5000,rows:Array(n).fill({})}));
     assert.equal(grid('t1').rows.length,expected);
+  }
+});
+test('scroll during selection acknowledgement stops the cue',async()=>{
+  assert.equal((await play('early')).length,3);
+});
+test('detached history preserves oldest row and metadata survives read failure',async()=>{
+  const item={pane:'p',tab:'b',terminal:'t',cwd:'needle'};
+  for(const code of [0,1]){
+    const env={...lib,options:{historyRows:64},View:class{},spaces:()=>[{tabs:[{id:'b'}]}],panes:()=>[item],focused:()=>item,
+      terminalRows:()=>null,hc:async()=>({code,stdout:'needle\n'+'x\n'.repeat(63)})};
+    const Mod=new Function(...Object.keys(env),source)(...Object.values(env));
+    const mod=new Mod();mod.generation=0;mod.input={value:()=>'needle'};
+    let task;
+    mod.change({notify(){},spawn(fn){task=fn({notify(){},async sleep(){}});}});
+    await task;
+    assert.deepEqual(mod.hits.map(h=>h.meta?'meta':'text'),code?['meta']:['text','meta']);
   }
 });

@@ -57,3 +57,16 @@ test('a later jump, focus, output, manual scroll or selection cancels the cue',(
   assert.ok(api.unchanged(before,{...before}));
   for(const k of Object.keys(before)) assert.ok(!api.unchanged(before,{...before,[k]:null}));
 });
+test('expanded lowercase maps back to original cells and preview',()=>{
+ const rows=grid('İabc');
+ const [hit]=find(decode(rows,0),'abc');
+ assert.equal(hit.text.slice(hit.start,hit.end),'abc');
+ assert.deepEqual(locate(hit,rows,0),{at:{row:0,col:1},to:{row:0,col:3}});
+});
+test('only trust duplicate row numbers from a stable grid',()=>{
+ const rows=grid('same','same');
+ const [hit]=find(decode(rows,0),'same');
+ assert.equal(locate(hit,rows,0).at.row,1);
+ assert.equal(locate({...hit,detached:true},rows,0),null);
+ assert.equal(locate(hit,grid('same','same','other'),0),null);
+});
