@@ -63,6 +63,16 @@ test('expanded lowercase maps back to original cells and preview',()=>{
  assert.equal(hit.text.slice(hit.start,hit.end),'abc');
  assert.deepEqual(locate(hit,rows,0),{at:{row:0,col:1},to:{row:0,col:3}});
 });
+test('sigma variants match in final position and preserve original offsets',()=>{
+ const rows=grid('İΟΣ');
+ for(const query of ['Σ','σ','ς']){
+   const [hit]=find(decode(rows,0),query);
+   assert.ok(hit);
+   assert.equal(hit.text.slice(hit.start,hit.end),'Σ');
+   assert.deepEqual(locate(hit,rows,0),{at:{row:0,col:2},to:{row:0,col:2}});
+ }
+ assert.equal(find([{text:'ς'}],'σ').length,1);
+});
 test('only trust duplicate row numbers from a stable grid',()=>{
  const rows=grid('same','same');
  const [hit]=find(decode(rows,0),'same');

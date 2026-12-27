@@ -13,12 +13,14 @@ export function decode(rows, base) {
   return lines;
 }
 
+// Lowercasing a word can produce final sigma even when the query uses ordinary sigma.
+const fold=text=>text.toLowerCase().replace(/ς/g,'σ');
 export function find(lines, query) {
-  const q=query.trim().toLowerCase();
+  const q=fold(query.trim());
   if(!q) return [];
   const hits=[];
   for(const line of lines){
-    const s=line.text.toLowerCase();
+    const s=fold(line.text);
     const start=s.indexOf(q);
     if(start<0) continue;
     // Case conversion can expand a character. Keep offsets in original UTF-16 units.
@@ -26,7 +28,7 @@ export function find(lines, query) {
     else {
       let folded=0, original=0, from;
       for(const ch of line.text){
-        folded+=ch.toLowerCase().length;
+        folded+=fold(ch).length;
         if(from===undefined && folded>start) from=original;
         original+=ch.length;
         if(folded>=start+q.length){hits.push({...line,start:from,end:original});break;}
