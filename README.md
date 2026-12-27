@@ -13,7 +13,7 @@ From the extracted project directory, review the JavaScript first. A mod runs wi
 ```bash
 (
   set -eu
-  dest="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/global-search"
+  dest="${HERDR_APP_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app}/mods/global-search"
   test ! -e "$dest" || { echo "Already installed: $dest"; exit 1; }
   herdr-app check mods/global-search
   mkdir -p "$(dirname "$dest")"
