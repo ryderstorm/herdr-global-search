@@ -1,8 +1,8 @@
-# Global Search
+# Global Search — Terminal Scrollback Search
 
-Find a line across local terminals without remembering which tab printed it. Search for a phrase, scan matches grouped by pane, and jump to the original line.
+Use global terminal search in Herdr Desktop to find an error, command or agent output in recent local history. Press Alt+Shift+F to search across tabs, panes and spaces. Jump to a matching line or find a pane by title or working directory.
 
-![Global Search](preview.png)
+![Global Search — Terminal Scrollback Search](preview.png)
 
 ## What you see
 
